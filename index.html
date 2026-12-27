@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>VK Music Desktop — возврат после входа</title>
+    <style>
+      :root { color-scheme: dark; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #0b0d17;
+        color: #eef1ff;
+        font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      .card {
+        max-width: 520px;
+        margin: 24px;
+        padding: 26px 28px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 18px;
+        background: #151a2d;
+      }
+      h1 { margin: 0 0 10px; font-size: 19px; }
+      p { margin: 0 0 12px; color: #b9c0dd; }
+      code {
+        padding: 2px 6px;
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.08);
+        font-size: 0.92em;
+      }
+      a { color: #a99bff; }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>Возвращаемся в VK Music Desktop…</h1>
+      <p id="status">Передаём результат входа в приложение на этом компьютере.</p>
+      <p id="fallback" hidden></p>
+    </div>
+    <script>
+      // Страница-ретранслятор для OAuth VK ID.
+      //
+      // VK ID требует для доверенного Redirect URL протокол https и не принимает
+      // http://localhost, а настольному приложению нужен локальный callback.
+      // Эта статическая страница принимает ?code&state от VK и сразу перенаправляет
+      // их на локальный сервер приложения: http://localhost:<PORT>/callback.
+      //
+      // Код авторизации одноразовый и бесполезен без PKCE-ключа (code_verifier),
+      // который остаётся только в приложении и на эту страницу не попадает.
+      //
+      // Если в настройках приложения изменён порт callback-сервера — поменяйте PORT.
+      const PORT = 53682;
+      const ALLOWED = ["code", "state", "device_id", "error", "error_description", "error_reason"];
+
+      const src = new URLSearchParams(window.location.search);
+      // Некоторые сценарии VK возвращают параметры после # — поддерживаем и это.
+      if (!src.has("code") && !src.has("error") && window.location.hash.length > 1) {
+        const hash = window.location.hash.slice(1);
+        const q = hash.startsWith("?") ? hash.slice(1) : hash;
+        for (const [k, v] of new URLSearchParams(q)) {
+          if (!src.has(k)) src.set(k, v);
+        }
+      }
+
+      const out = new URLSearchParams();
+      for (const key of ALLOWED) {
+        const value = src.get(key);
+        if (value !== null) out.set(key, value);
+      }
+
+      if ([...out.keys()].length === 0) {
+        document.getElementById("status").textContent =
+          "В адресе нет параметров входа. Откройте приложение и начните вход заново.";
+      } else {
+        const target = `http://localhost:${PORT}/callback?${out.toString()}`;
+        const fallback = document.getElementById("fallback");
+        fallback.hidden = false;
+        fallback.innerHTML =
+          'Если приложение не открылось, убедитесь, что оно запущено, и <a id="retry" href="#">повторите переход</a> ' +
+          '(или нажмите <a href="' + target + '">эту ссылку</a>).';
+        document.getElementById("retry").href = target;
+        window.location.replace(target);
+      }
+    </script>
+  </body>
+</html>
